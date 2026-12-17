@@ -123,9 +123,24 @@
                     }
                 }
 
-                // 修链接：到壳 indd 所在文件夹里找同名文件
-                var shFixed = 0, shMissing = {}, shMissList = [], shDir = null;
-                try { shDir = shellFile.parent; } catch (eLD) {}
+                // 修链接：候选目录 = 壳 indd 所在文件夹 + 它的子文件夹（最多两层）
+                // 另外先试链接原本指向的位置（文件还在就原地接上）
+                var shFixed = 0, shMissing = {}, shMissList = [], shDirs = [], shD, shQ;
+                try { shDirs.push(shellFile.parent); } catch (eLD) {}
+                try {
+                    var shSubs = shellFile.parent.getFiles();
+                    for (shD = 0; shD < shSubs.length; shD++) {
+                        if (shSubs[shD] instanceof Folder) {
+                            shDirs.push(shSubs[shD]);
+                            try {
+                                var shSubs2 = shSubs[shD].getFiles();
+                                for (shQ = 0; shQ < shSubs2.length; shQ++) {
+                                    if (shSubs2[shQ] instanceof Folder) shDirs.push(shSubs2[shQ]);
+                                }
+                            } catch (eS2) {}
+                        }
+                    }
+                } catch (eS1) {}
                 for (var shK = 0; shK < shNew.length; shK++) {
                     var shLks = shLinksOf(shNew[shK]);
                     for (var shL = 0; shL < shLks.length; shL++) {
@@ -136,8 +151,15 @@
                         try { shFn = shLink.name; } catch (eNm) {}
                         if (!shFn) continue;
                         var shF = null;
-                        if (shDir) shF = new File(shDir.fsName + "/" + shFn);
-                        if (shF && shF.exists) {
+                        try {
+                            var shOrig = shLink.filePath;
+                            if (shOrig && shOrig.exists) shF = shOrig;
+                        } catch (eOP) {}
+                        for (var shD2 = 0; shD2 < shDirs.length && !shF; shD2++) {
+                            var shC = new File(shDirs[shD2].fsName + "/" + shFn);
+                            if (shC.exists) shF = shC;
+                        }
+                        if (shF) {
                             try { shLink.relink(shF); shFixed++; } catch (eRl) { shMissing[shFn] = 1; }
                         } else {
                             shMissing[shFn] = 1;
@@ -159,7 +181,7 @@
                 if (shMissList.length) {
                     shMsg += "\n\n仍然缺失 " + shMissList.length + " 个：\n" + shMissList.slice(0, 10).join("\n") +
                              (shMissList.length > 10 ? "\n…" : "") +
-                             "\n请在 窗口 > 链接 里重新链接（把 svg 和壳 indd 放同一文件夹即可自动修好）。";
+                             "\n请在 窗口 > 链接 里重新链接（把 svg 放到壳 indd 同一文件夹或其子文件夹里，重新导一次即可自动修好）。";
                 }
                 alert(shMsg);
             } catch (eShell) {
