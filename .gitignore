@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# 生成物（跑过 run.py 就会产生，不进仓库）
+头像_方/
+output/
+floor_cast.json
+楼层匹配表.csv
+*.log
+links_report.txt
+
+# 真实素材：问卷导出 / 头像 / 原文一律不上传（模板和示例除外）
+*.xlsx
+!templates/名单模板.xlsx
+!examples/**/名单.xlsx
+
+*.jpg
+*.jpeg
+!examples/**/管理员.jpg
+
+内容.txt
+!examples/**/内容.txt
+
+头像原图/
+!examples/**/头像原图/
+
+楼层匹配.csv
+!examples/**/楼层匹配.csv
+!templates/楼层匹配模板.csv
+
+名单.csv
+!templates/名单模板.csv
+!examples/**/名单.csv
+
+config.json
+!templates/config.json
+
+# 本地项目目录
+我的项目/
+projects/
+
+# 系统
+.DS_Store
+Thumbs.db

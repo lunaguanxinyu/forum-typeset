@@ -1,0 +1,13 @@
+{
+  "mode": "auto",
+  "paras_per_post": 5,
+  "reply_ratio": 0.3,
+  "start_time": "2026-12-08 21:00",
+  "minutes_min": 1,
+  "minutes_max": 9,
+  "thread_title": "论坛体同人文",
+  "seed": 42,
+  "user_prefix": "用户",
+  "user_count": 12,
+  "users": []
+}
