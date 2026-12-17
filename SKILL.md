@@ -69,7 +69,7 @@ A4 版式加 `--avatar-size 40`（默认 26 对应 A5）。
 1. 打开 InDesign → 窗口 > 实用程序 > 脚本 → 右键任意一项「在资源管理器中显示」→ 把 `indesign/` 里的 5 个 `.jsx` 拖进那个文件夹 → 回面板右键刷新。
    （或者用 文件 > 脚本 > 其他脚本… 直接选 jsx 运行。）
 2. 打开或新建 A5 文档 → 双击 `import_forum.jsx` → 选 `<项目>/output/forum_data.json`
-   （它问要不要导浏览器壳时选「否」；壳之后用 `place_shell.jsx` 单独导，它能处理壳在壳文档主页上的情况并自动修链接）
+   （它问要不要导浏览器壳时选「是」并选壳 indd：壳在壳文档第 1 页或主页都支持，目标主页 2 页时逐页对应，复制后自动修链接）
 3. 之后只换人/换头像：改表格 → `python run.py cast` + `python run.py build` → 双击 **`update_cast.jsx`**。
 
 ## 不要做的事

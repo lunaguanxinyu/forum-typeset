@@ -55,16 +55,16 @@ pip install -r requirements.txt
 
 ### 3. 把脚本放进 InDesign（一次性）
 
-包里的 6 个脚本在 `indesign/` 文件夹：`import_forum.jsx`、`update_cast.jsx`、`place_shell.jsx`、
-`add_bg.jsx`、`fix_opbox.jsx`、`check_links.jsx`。
+包里的 5 个脚本在 `indesign/` 文件夹：`import_forum.jsx`、`update_cast.jsx`、`add_bg.jsx`、
+`fix_opbox.jsx`、`check_links.jsx`。
 
 1. 打开 InDesign，菜单 **窗口 > 实用程序 > 脚本**（英文版是 Window > Utilities > Scripts）。
 2. 在脚本面板里随便右键点一项 → **在资源管理器中显示**（macOS 是「在访达中显示」）。
    弹出的就是脚本面板文件夹，Windows 上通常长这样：
    `%APPDATA%\Adobe\InDesign\Version 21.0-J\zh_CN\Scripts\Scripts Panel`
-3. 把 `indesign/` 里的 **6 个 .jsx 文件拖进这个文件夹**（只要 .jsx，不要拖文件夹）。
+3. 把 `indesign/` 里的 **5 个 .jsx 文件拖进这个文件夹**（只要 .jsx，不要拖文件夹）。
 4. 回到 InDesign 的脚本面板，右键 → **刷新**（或关掉面板再打开），
-   在「用户」下面就能看到这 6 个脚本。
+   在「用户」下面就能看到这 5 个脚本。
 
 > 不想拷贝也行：**文件 > 脚本 > 其他脚本…** 直接选中 .jsx 运行，效果一样，只是每次都要选文件。
 
@@ -73,9 +73,9 @@ pip install -r requirements.txt
 1. 打开或新建 **A5** 文档（页面尺寸、出血、页边距脚本都不改）。
 2. 脚本面板里双击 `import_forum.jsx`，在弹出的文件选择框里选
    `我的项目/output/forum_data.json`。
-3. 脚本会问要不要把「浏览器壳」从另一个 indd 复制到主页——**建议先选「否」**，
-   排完后单独跑 `place_shell.jsx` 导入壳（它能处理壳放在壳文档主页上的情况，还会自动修链接）。
-   自带的这个导入只认「壳在壳文档第 1 页」的情况，壳在主页上时会提示复制 0 个。
+3. 脚本会问要不要把「浏览器壳」从另一个 indd 复制到主页——选「是」并选 `论坛体.indd`。
+   它会自己判断壳在壳文档的第 1 页还是主页上，目标主页有 2 页（正反面）时逐页对应复制，
+   复制完还会把丢链的图标重新链接到壳 indd 所在文件夹里的同名文件。
 4. 排完后可以手工微调间距。
 
 ---
@@ -98,7 +98,6 @@ python run.py build --project 我的项目
 
 | 脚本 | 作用 |
 | --- | --- |
-| `place_shell.jsx` | 把浏览器壳从另一个 indd 导入到主页：先报告壳在页面还是主页，再选源和目标主页，复制后自动修复丢链的图标 |
 | `add_bg.jsx` | 在页面最底垫一层满版底色（默认 `#1F2430`），解决导出 PDF/图片出现白底 |
 | `fix_opbox.jsx` | 只重新套一次主楼外框（框线跑到只剩用户名一行时用） |
 | `check_links.jsx` | 只读体检：列出丢失/过期的链接，导出前跑一次 |
@@ -140,12 +139,12 @@ templates/论坛体模板/
 
 1. 把整个 `论坛体模板` 文件夹下载到本地（**indd 和 svg 要放在一起**）。
 2. 用 InDesign 打开 `论坛体.indd`，另存到你的项目里再改。
-3. 排完版之后，双击 `place_shell.jsx` 导入壳：选这个 indd → 它会先报告壳在第 1 页还是主页上 →
-   选源和目标主页 → 复制完成后选「是」修链接，指向同一个文件夹里的 svg。
+3. 跑 `import_forum.jsx` 时它会问要不要把壳复制到主页——选「是」并选这个 indd 即可
+   （壳放在壳文档主页上、目标主页 2 页正反面都能处理，复制后会自动修链接）。
 
 > 如果打开时提示「链接缺失」：说明 indd 里记的是原作者机器上的绝对路径。
 > 打开 `窗口 > 链接` 面板，选中缺失项 → 重新链接 → 指向同一文件夹里的同名 svg 即可
-> （InDesign 通常会自己在文档所在文件夹里找到它们）。`place_shell.jsx` 导入时也会顺手修一遍。
+> （InDesign 通常会自己在文档所在文件夹里找到它们）。`import_forum.jsx` 导入壳时也会顺手修一遍。
 
 ---
 
@@ -171,7 +170,7 @@ forum-typeset/
 ├─ run.py                 分步总控
 ├─ requirements.txt
 ├─ tools/                 crop_avatars.py / make_cast.py / build_forum.py / install_scripts.py
-├─ indesign/              6 个 jsx 脚本（拖进 InDesign 脚本面板）
+├─ indesign/              5 个 jsx 脚本（拖进 InDesign 脚本面板）
 ├─ templates/             名单、楼层匹配、原文、config 模板 + 论坛体模板（indd + svg）
 ├─ examples/示例项目/      一套脱敏示例，可直接跑通
 └─ docs/                  给大模型的提示词 / 输入格式规范 / 排错与版式

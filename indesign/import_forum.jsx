@@ -51,26 +51,117 @@
     }
     if (removedOld) log("清理上次遗留的文本框 " + removedOld + " 个");
 
-    // ---------- 可选：把浏览器壳（另一个 indd 的第一页）复制到主页 ----------
+    // ---------- 可选：把浏览器壳（另一个 indd）复制到主页 ----------
+    // 源：壳文档的「主页」有元素就用主页，没有才用第 1 页（模板把壳放在主页上也能导入）。
+    // 目标：优先当前文档第 1 页实际套用的主页；主页有多页（正反面）时按顺序一页对一页复制。
+    // 复制后到「壳 indd 所在文件夹」里找同名文件，把丢链的图标重新链接。
+    function shLinksOf(it) {
+        var out = [];
+        try { if (it.itemLink && it.itemLink.isValid) out.push(it.itemLink); } catch (e1) {}
+        try {
+            var ag = it.allGraphics;
+            for (var g1 = 0; g1 < ag.length; g1++) {
+                try {
+                    var gg = ag.item(g1);
+                    if (gg.itemLink && gg.itemLink.isValid) out.push(gg.itemLink);
+                } catch (e2) {}
+            }
+        } catch (e3) {}
+        return out;
+    }
+
     var wantShell = false;
-    try { wantShell = confirm("要把浏览器壳 .indd 复制到 A-主页 吗？\n\n是：选择壳文件自动导入\n否：跳过（已手动放好壳就选否）"); } catch (eC) {}
+    try { wantShell = confirm("要把浏览器壳 .indd 复制到主页 吗？\n\n是：选择壳文件自动导入\n否：跳过（已手动放好壳就选否）"); } catch (eC) {}
     if (wantShell) {
         var shellFile = File.openDialog("选择浏览器壳 .indd", "*.indd");
         if (shellFile) {
             try {
                 var shellDoc = app.open(shellFile);
-                var master = doc.masterSpreads.item(0);
-                if (!master.isValid) master = doc.masterSpreads.add();
-                var srcItems = shellDoc.pages.item(0).pageItems;
-                var copied = 0;
-                for (var mp = 0; mp < master.pages.length; mp++) {
-                    var mPage = master.pages.item(mp);
-                    for (var si2 = 0; si2 < srcItems.length; si2++) {
-                        try { srcItems.item(si2).duplicate(mPage); copied++; } catch (eDup) {}
+
+                // 目标主页：优先当前文档第 1 页实际套用的主页
+                var shMaster = null;
+                try {
+                    if (doc.pages.length > 0) {
+                        var shAM = doc.pages.item(0).appliedMaster;
+                        if (shAM && shAM.isValid) shMaster = shAM;
+                    }
+                } catch (eAM) {}
+                if (!shMaster || !shMaster.isValid) shMaster = doc.masterSpreads.item(0);
+                if (!shMaster || !shMaster.isValid) shMaster = doc.masterSpreads.add();
+
+                // 源页：先看壳文档主页（跨页的每一页各算一页），主页没元素再退回第 1 页
+                var shSrcPages = [], shI, shJ;
+                try {
+                    for (shI = 0; shI < shellDoc.masterSpreads.length; shI++) {
+                        var shMS = shellDoc.masterSpreads.item(shI);
+                        for (shJ = 0; shJ < shMS.pages.length; shJ++) {
+                            var shIt = shMS.pages.item(shJ).pageItems;
+                            if (shIt.length > 0) shSrcPages.push(shIt);
+                        }
+                    }
+                } catch (eSM) {}
+                var shSrcLabel = "主页";
+                if (shSrcPages.length === 0) {
+                    shSrcLabel = "第 1 页";
+                    try {
+                        if (shellDoc.pages.length > 0) shSrcPages.push(shellDoc.pages.item(0).pageItems);
+                    } catch (eSP) {}
+                }
+
+                // 逐页对应复制（正反面各放各的壳）
+                var shCopied = 0, shFailed = 0, shNew = [], shPairs = 0;
+                var shN = Math.min(shSrcPages.length, shMaster.pages.length);
+                for (var mp = 0; mp < shN; mp++) {
+                    var mPage = shMaster.pages.item(mp);
+                    var shItems = shSrcPages[mp];
+                    shPairs++;
+                    for (var si2 = 0; si2 < shItems.length; si2++) {
+                        try {
+                            var shNI = shItems.item(si2).duplicate(mPage);
+                            if (shNI) { shNew.push(shNI); shCopied++; }
+                        } catch (eDup) { shFailed++; }
                     }
                 }
-                shellDoc.close(SaveOptions.NO);
-                alert("已复制 " + copied + " 个壳元素到主页（共 " + master.pages.length + " 个主页页面）。");
+
+                // 修链接：到壳 indd 所在文件夹里找同名文件
+                var shFixed = 0, shMissing = {}, shMissList = [], shDir = null;
+                try { shDir = shellFile.parent; } catch (eLD) {}
+                for (var shK = 0; shK < shNew.length; shK++) {
+                    var shLks = shLinksOf(shNew[shK]);
+                    for (var shL = 0; shL < shLks.length; shL++) {
+                        var shLink = shLks[shL], shSt;
+                        try { shSt = shLink.status; } catch (eSt) { continue; }
+                        if (shSt === LinkStatus.NORMAL || shSt === LinkStatus.LINK_EMBEDDED) continue;
+                        var shFn = "";
+                        try { shFn = shLink.name; } catch (eNm) {}
+                        if (!shFn) continue;
+                        var shF = null;
+                        if (shDir) shF = new File(shDir.fsName + "/" + shFn);
+                        if (shF && shF.exists) {
+                            try { shLink.relink(shF); shFixed++; } catch (eRl) { shMissing[shFn] = 1; }
+                        } else {
+                            shMissing[shFn] = 1;
+                        }
+                    }
+                }
+                for (var shM in shMissing) shMissList.push(shM);
+
+                try { shellDoc.close(SaveOptions.NO); } catch (eClose) {}
+
+                var shMsg = "已复制 " + shCopied + " 个壳元素\n来源：壳文档" + shSrcLabel +
+                            "（页对页 " + shPairs + " 组）";
+                if (shFailed) shMsg += "\n复制失败 " + shFailed + " 个";
+                if (shSrcPages.length < shMaster.pages.length) {
+                    shMsg += "\n\n⚠ 壳只有 " + shSrcPages.length + " 页，目标主页有 " + shMaster.pages.length +
+                             " 页：多出来的 " + (shMaster.pages.length - shSrcPages.length) + " 页没有放壳。";
+                }
+                if (shFixed) shMsg += "\n已修复链接 " + shFixed + " 个";
+                if (shMissList.length) {
+                    shMsg += "\n\n仍然缺失 " + shMissList.length + " 个：\n" + shMissList.slice(0, 10).join("\n") +
+                             (shMissList.length > 10 ? "\n…" : "") +
+                             "\n请在 窗口 > 链接 里重新链接（把 svg 和壳 indd 放同一文件夹即可自动修好）。";
+                }
+                alert(shMsg);
             } catch (eShell) {
                 alert("自动导入失败：" + eShell.message + "\n请手动复制：壳文件全选 → 复制 → 本文件主页粘贴。");
             }
