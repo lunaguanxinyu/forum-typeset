@@ -20,12 +20,40 @@
 | 在 InDesign 里点运行、看结果 | **你** | |
 | 调版式（间距、头像大小、分割线） | 大模型改脚本顶部常量 | 改完要重跑 `import_forum.jsx` |
 | 排错（导出白底、链接丢失、楼层没配上人） | 大模型给方案 | 你执行 InDesign 里的操作 |
+| 不想用命令行、也不想用大模型 | 图形界面（第二节） | 手动填每层，直接导出 json |
 
 给大模型的现成提示词见 `docs/给大模型的提示词.md`，规范细节见 `docs/输入格式规范.md`。
 
 ---
 
-## 二、你要做的四件事
+## 二、不想碰命令行？用图形界面填楼层
+
+不想写表格、不想用大模型也没关系：包里有一个图形界面，**手动填每一层**，直接导出 `forum_data.json`。
+
+启动方式（任选）：
+
+- 双击 **`打开楼层编辑器.bat`**（Windows）
+- 或在终端运行 `python tools/floor_editor.py`
+
+界面怎么用：
+
+1. 点 **「从 内容.txt 导入楼层」**：自动把论坛体原文拆成楼层（楼主、1L、2L…，回复引用和附件引用块也会识别），你只要补 ID、头像、赞数。
+2. 左侧选楼层，右侧填：**用户名/ID、头像（可点「选择图片…」）、点赞数、时间、属性、回复某层、正文、引用块**。
+   - 段落之间空一行就是一段
+   - 不想写真名就勾「匿名（显示 ==）」
+   - 点「全部自动生成时间」可以按楼层顺序自动排时间
+3. 点 **「导出 forum_data.json」**，选保存位置（默认 `我的项目/output/forum_data.json`）。
+   勾着「导出时把头像复制到 头像/ 文件夹」时，头像会被复制到导出目录旁，换电脑也不会丢链接。
+4. 以后想改：点 **「打开已有 JSON」** 继续编辑，改完再导出即可。
+
+导出后在 InDesign 里照旧：首次排版跑 `import_forum.jsx`，只换 ID/头像跑 `update_cast.jsx`。
+
+> 界面导出的 json 和命令行流程产出的**字段完全一致**，两种方式可以混用
+> （比如先用界面填，再用 `python run.py cast/build` 补楼层匹配）。
+
+---
+
+## 三、你要做的四件事
 
 ### 1. 装环境
 
@@ -80,7 +108,7 @@ pip install -r requirements.txt
 
 ---
 
-## 三、之后只换人 / 换头像
+## 四、之后只换人 / 换头像
 
 改 `名单.xlsx` 或 `楼层匹配.csv`（或者让大模型改）→
 
@@ -104,7 +132,7 @@ python run.py build --project 我的项目
 
 ---
 
-## 四、命令行流程（可以全交给大模型）
+## 五、命令行流程（可以全交给大模型）
 
 ```bash
 python run.py check   --project 我的项目     # 体检：缺什么会明确告诉你
@@ -123,7 +151,7 @@ A4 版式（头像更大）加 `--avatar-size 40`。
 
 ---
 
-## 五、附：论坛体模板（浏览器壳）
+## 六、附：论坛体模板（浏览器壳）
 
 `templates/论坛体模板/` 里是排版用的 InDesign 模板文档和它链接的图标素材：
 
@@ -153,7 +181,7 @@ templates/论坛体模板/
 
 ---
 
-## 六、常见问题
+## 七、常见问题
 
 - **导出有白底、但预览看不出来**：先跑 `check_links.jsx`。InDesign 预览用缓存缩略图，链接丢了也「看起来正常」，导出时才变空白。有丢失项就在 `窗口 > 链接` 里重新链接；链接都正常就跑 `add_bg.jsx` 垫底色。
 - **主楼灰框只剩用户名一行**：跑 `fix_opbox.jsx`。
@@ -168,15 +196,16 @@ templates/论坛体模板/
 
 ---
 
-## 七、目录结构
+## 八、目录结构
 
 ```
 forum-typeset/
 ├─ README.md              本文件
 ├─ SKILL.md               给大模型的说明书
 ├─ run.py                 分步总控
+├─ 打开楼层编辑器.bat      图形界面启动器（Windows）
 ├─ requirements.txt
-├─ tools/                 crop_avatars.py / make_cast.py / build_forum.py / install_scripts.py
+├─ tools/                 floor_editor.py（图形界面）/ crop_avatars.py / make_cast.py / build_forum.py / install_scripts.py
 ├─ indesign/              5 个 jsx 脚本（拖进 InDesign 脚本面板）
 ├─ templates/             名单、楼层匹配、原文、config 模板 + 论坛体模板（indd + svg）
 ├─ examples/示例项目/      一套脱敏示例，可直接跑通

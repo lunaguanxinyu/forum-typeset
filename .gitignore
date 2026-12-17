@@ -5,6 +5,7 @@ __pycache__/
 
 # 生成物（跑过 run.py 就会产生，不进仓库）
 头像_方/
+头像/
 output/
 floor_cast.json
 楼层匹配表.csv

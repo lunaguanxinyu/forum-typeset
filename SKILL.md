@@ -73,6 +73,12 @@ A4 版式加 `--avatar-size 40`（默认 26 对应 A5）。
    只有不含 svg 的纯框线模板才选「是」自动导入——自动导壳会丢 svg，是已知问题）
 3. 之后只换人/换头像：改表格 → `python run.py cast` + `python run.py build` → 双击 **`update_cast.jsx`**。
 
+## 用户不想用命令行 / 大模型时
+
+让用户双击 `打开楼层编辑器.bat`（或运行 `python tools/floor_editor.py`）：
+图形界面里可以「从 内容.txt 导入楼层」，然后逐层填 ID、头像、赞数、时间、正文、引用块，
+最后「导出 forum_data.json」——字段和命令行流程产出的完全一致，两种方式可以混用。
+
 ## 不要做的事
 
 - **不要在用户已经手工调过版式之后建议跑 `import_forum.jsx`**：它会删掉名为「论坛排版」的文本框并整篇重建，手调全部丢失。换人只用 `update_cast.jsx`。
