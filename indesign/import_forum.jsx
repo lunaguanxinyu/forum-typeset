@@ -89,6 +89,28 @@
                 if (!shMaster || !shMaster.isValid) shMaster = doc.masterSpreads.item(0);
                 if (!shMaster || !shMaster.isValid) shMaster = doc.masterSpreads.add();
 
+                // 目标主页有没有被页面套用（没被套用的话，壳不会显示在页面上）
+                try { app.scriptPreferences.measurementUnit = MeasurementUnits.POINTS; } catch (eMU0) {}
+                var shApplied = 0, shP;
+                try {
+                    for (shP = 0; shP < doc.pages.length; shP++) {
+                        var shPg = doc.pages.item(shP);
+                        var shPM = shPg.appliedMaster;
+                        if (shPM && shPM.isValid && String(shPM.id) === String(shMaster.id)) shApplied++;
+                    }
+                } catch (eAP) {}
+                var shSizeNote = "";
+                try {
+                    var shSW = Number(shellDoc.documentPreferences.pageWidth);
+                    var shSH = Number(shellDoc.documentPreferences.pageHeight);
+                    var shDW = Number(doc.documentPreferences.pageWidth);
+                    var shDH = Number(doc.documentPreferences.pageHeight);
+                    if (Math.abs(shSW - shDW) > 1 || Math.abs(shSH - shDH) > 1) {
+                        shSizeNote = "\n⚠ 页面尺寸不同：壳 " + shSW.toFixed(0) + "×" + shSH.toFixed(0) +
+                                     "pt，目标文档 " + shDW.toFixed(0) + "×" + shDH.toFixed(0) + "pt，壳元素可能落在页面外。";
+                    }
+                } catch (eSz) {}
+
                 // 源页：先看壳文档主页（跨页的每一页各算一页），主页没元素再退回第 1 页
                 var shSrcPages = [], shI, shJ;
                 try {
@@ -170,8 +192,11 @@
 
                 try { shellDoc.close(SaveOptions.NO); } catch (eClose) {}
 
+                var shMasterName = "?";
+                try { shMasterName = shMaster.name; } catch (eMN) {}
                 var shMsg = "已复制 " + shCopied + " 个壳元素\n来源：壳文档" + shSrcLabel +
-                            "（页对页 " + shPairs + " 组）";
+                            "（页对页 " + shPairs + " 组）\n目标主页：" + shMasterName +
+                            "（被 " + shApplied + " 个页面套用）" + shSizeNote;
                 if (shFailed) shMsg += "\n复制失败 " + shFailed + " 个";
                 if (shSrcPages.length < shMaster.pages.length) {
                     shMsg += "\n\n⚠ 壳只有 " + shSrcPages.length + " 页，目标主页有 " + shMaster.pages.length +
@@ -182,6 +207,15 @@
                     shMsg += "\n\n仍然缺失 " + shMissList.length + " 个：\n" + shMissList.slice(0, 10).join("\n") +
                              (shMissList.length > 10 ? "\n…" : "") +
                              "\n请在 窗口 > 链接 里重新链接（把 svg 放到壳 indd 同一文件夹或其子文件夹里，重新导一次即可自动修好）。";
+                }
+                if (shApplied === 0 && doc.pages.length > 0) {
+                    if (confirm(shMsg + "\n\n⚠ 目标主页没有被任何页面套用，壳不会显示在页面上。\n\n要把「" + shMasterName + "」套用到全部页面吗？")) {
+                        var shOK = 0;
+                        for (var shQ2 = 0; shQ2 < doc.pages.length; shQ2++) {
+                            try { doc.pages.item(shQ2).appliedMaster = shMaster; shOK++; } catch (eSet) {}
+                        }
+                        shMsg += "\n已套用到 " + shOK + " 个页面";
+                    }
                 }
                 alert(shMsg);
             } catch (eShell) {
