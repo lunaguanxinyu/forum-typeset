@@ -74,6 +74,7 @@ pip install -r requirements.txt
 2. 脚本面板里双击 `import_forum.jsx`，在弹出的文件选择框里选
    `我的项目/output/forum_data.json`。
 3. 脚本会问要不要把「浏览器壳」从另一个 indd 复制到主页；已经手动放好壳就选「否」。
+   想用仓库自带的壳，就选「是」并选 `templates/论坛体模板/论坛体.indd`。
 4. 排完后可以手工微调间距。
 
 ---
@@ -121,7 +122,32 @@ A4 版式（头像更大）加 `--avatar-size 40`。
 
 ---
 
-## 五、常见问题
+## 五、附：论坛体模板（浏览器壳）
+
+`templates/论坛体模板/` 里是排版用的 InDesign 模板文档和它链接的图标素材：
+
+```
+templates/论坛体模板/
+├─ 论坛体.indd        模板文档（页面设置 + 浏览器壳，不含任何正文和名单）
+├─ 浏览器.svg          壳用到的图标，和 indd 放在同一目录
+├─ 方形未选中.svg
+└─ arrow-down.svg / close.svg / search.svg / favorite.svg …（共 15 个 svg）
+```
+
+用法：
+
+1. 把整个 `论坛体模板` 文件夹下载到本地（**indd 和 svg 要放在一起**）。
+2. 用 InDesign 打开 `论坛体.indd`，另存到你的项目里再改。
+3. 首次排版跑 `import_forum.jsx` 时，它会问要不要把壳复制到主页——选「是」并选这个 indd；
+   或者自己全选第一页的元素，复制粘贴到排版文档的主页。
+
+> 如果打开时提示「链接缺失」：说明 indd 里记的是原作者机器上的绝对路径。
+> 打开 `窗口 > 链接` 面板，选中缺失项 → 重新链接 → 指向同一文件夹里的同名 svg 即可
+> （InDesign 通常会自己在文档所在文件夹里找到它们）。
+
+---
+
+## 六、常见问题
 
 - **导出有白底、但预览看不出来**：先跑 `check_links.jsx`。InDesign 预览用缓存缩略图，链接丢了也「看起来正常」，导出时才变空白。有丢失项就在 `窗口 > 链接` 里重新链接；链接都正常就跑 `add_bg.jsx` 垫底色。
 - **主楼灰框只剩用户名一行**：跑 `fix_opbox.jsx`。
@@ -134,7 +160,7 @@ A4 版式（头像更大）加 `--avatar-size 40`。
 
 ---
 
-## 六、目录结构
+## 七、目录结构
 
 ```
 forum-typeset/
@@ -144,7 +170,7 @@ forum-typeset/
 ├─ requirements.txt
 ├─ tools/                 crop_avatars.py / make_cast.py / build_forum.py / install_scripts.py
 ├─ indesign/              5 个 jsx 脚本（拖进 InDesign 脚本面板）
-├─ templates/             名单、楼层匹配、原文、config 模板
+├─ templates/             名单、楼层匹配、原文、config 模板 + 论坛体模板（indd + svg）
 ├─ examples/示例项目/      一套脱敏示例，可直接跑通
 └─ docs/                  给大模型的提示词 / 输入格式规范 / 排错与版式
 ```
