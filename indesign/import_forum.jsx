@@ -52,22 +52,97 @@
     if (removedOld) log("清理上次遗留的文本框 " + removedOld + " 个");
 
     // ---------- 可选：把浏览器壳（另一个 indd）复制到主页 ----------
-    // 源：壳文档的「主页」有元素就用主页，没有才用第 1 页（模板把壳放在主页上也能导入）。
-    // 目标：优先当前文档第 1 页实际套用的主页；主页有多页（正反面）时按顺序一页对一页复制。
-    // 复制后到「壳 indd 所在文件夹」里找同名文件，把丢链的图标重新链接。
-    function shLinksOf(it) {
-        var out = [];
+    // 源：壳文档的「主页」有元素就用主页（逐页对应，正反面各放各的），没有才用第 1 页；
+    //     主页导完后，如果壳文档第 1 页还有元素（svg 图标常在这里），会问要不要一起导。
+    // 复制后：修链接（链接原位置 → 壳 indd 所在文件夹 → 子文件夹）；
+    //     如果图形没跟过来（源有链接、新元素是空框），按源链接把文件重新置入。
+    var shStat = { copied: 0, failed: 0, fixed: 0, placed: 0, noGraphic: 0, missing: {} };
+
+    function shAllLinks(it, out) {
+        out = out || [];
         try { if (it.itemLink && it.itemLink.isValid) out.push(it.itemLink); } catch (e1) {}
         try {
             var ag = it.allGraphics;
-            for (var g1 = 0; g1 < ag.length; g1++) {
-                try {
-                    var gg = ag.item(g1);
-                    if (gg.itemLink && gg.itemLink.isValid) out.push(gg.itemLink);
-                } catch (e2) {}
+            for (var i1 = 0; i1 < ag.length; i1++) {
+                try { var g1 = ag.item(i1); if (g1.itemLink && g1.itemLink.isValid) out.push(g1.itemLink); } catch (e2) {}
             }
         } catch (e3) {}
+        try {
+            var gs = it.graphics;
+            for (var i2 = 0; i2 < gs.length; i2++) {
+                try { var g2 = gs.item(i2); if (g2.itemLink && g2.itemLink.isValid) out.push(g2.itemLink); } catch (e4) {}
+            }
+        } catch (e5) {}
+        try {
+            var kids = it.pageItems;
+            for (var i3 = 0; i3 < kids.length; i3++) {
+                try { shAllLinks(kids.item(i3), out); } catch (e6) {}
+            }
+        } catch (e7) {}
         return out;
+    }
+
+    function shFindFile(name, dirs, origPath) {
+        try { if (origPath) { var o = new File(origPath); if (o.exists) return o; } } catch (e1) {}
+        for (var i = 0; i < dirs.length; i++) {
+            try { var f = new File(dirs[i].fsName + "/" + name); if (f.exists) return f; } catch (e2) {}
+        }
+        return null;
+    }
+
+    function shCopyItems(items, targetPage, dirs) {
+        for (var i = 0; i < items.length; i++) {
+            var src = items.item(i);
+            var srcLinks = shAllLinks(src);
+            var srcInfo = [];
+            for (var a = 0; a < srcLinks.length; a++) {
+                var nm = "", fp = "";
+                try { nm = srcLinks[a].name; } catch (e1) {}
+                try { fp = srcLinks[a].filePath ? srcLinks[a].filePath.fsName : ""; } catch (e2) {}
+                srcInfo.push({ name: nm, path: fp });
+            }
+
+            var ni = null;
+            try { ni = src.duplicate(targetPage); } catch (eDup) { shStat.failed++; continue; }
+            if (!ni) { shStat.failed++; continue; }
+            shStat.copied++;
+
+            var newLinks = shAllLinks(ni);
+            if (srcInfo.length > 0 && newLinks.length === 0) {
+                // 图形没跟过来：按源链接把文件重新置入这个框
+                var done = false;
+                for (var b = 0; b < srcInfo.length && !done; b++) {
+                    if (!srcInfo[b].name) continue;
+                    var f = shFindFile(srcInfo[b].name, dirs, srcInfo[b].path);
+                    if (!f) { shStat.missing[srcInfo[b].name] = 1; continue; }
+                    try { ni.place(f); done = true; shStat.placed++; } catch (ePl) {
+                        try {
+                            var kids2 = ni.pageItems;
+                            if (kids2 && kids2.length > 0) { kids2.item(0).place(f); done = true; shStat.placed++; }
+                        } catch (ePl2) {}
+                    }
+                    if (!done) shStat.missing[srcInfo[b].name] = 1;
+                }
+                if (!done) shStat.noGraphic++;
+            } else {
+                for (var c = 0; c < newLinks.length; c++) {
+                    var lk = newLinks[c], st;
+                    try { st = lk.status; } catch (eSt) { continue; }
+                    if (st === LinkStatus.NORMAL || st === LinkStatus.LINK_EMBEDDED) continue;
+                    var fn = "";
+                    try { fn = lk.name; } catch (eNm) {}
+                    if (!fn) continue;
+                    var fp2 = "";
+                    try { fp2 = lk.filePath ? lk.filePath.fsName : ""; } catch (eFp) {}
+                    var f2 = shFindFile(fn, dirs, fp2);
+                    if (f2) {
+                        try { lk.relink(f2); shStat.fixed++; } catch (eRl) { shStat.missing[fn] = 1; }
+                    } else {
+                        shStat.missing[fn] = 1;
+                    }
+                }
+            }
+        }
     }
 
     var wantShell = false;
@@ -77,6 +152,7 @@
         if (shellFile) {
             try {
                 var shellDoc = app.open(shellFile);
+                try { app.scriptPreferences.measurementUnit = MeasurementUnits.POINTS; } catch (eMU0) {}
 
                 // 目标主页：优先当前文档第 1 页实际套用的主页
                 var shMaster = null;
@@ -90,7 +166,6 @@
                 if (!shMaster || !shMaster.isValid) shMaster = doc.masterSpreads.add();
 
                 // 目标主页有没有被页面套用（没被套用的话，壳不会显示在页面上）
-                try { app.scriptPreferences.measurementUnit = MeasurementUnits.POINTS; } catch (eMU0) {}
                 var shApplied = 0, shP;
                 try {
                     for (shP = 0; shP < doc.pages.length; shP++) {
@@ -110,6 +185,24 @@
                                      "pt，目标文档 " + shDW.toFixed(0) + "×" + shDH.toFixed(0) + "pt，壳元素可能落在页面外。";
                     }
                 } catch (eSz) {}
+
+                // 候选素材目录：壳 indd 所在文件夹 + 子文件夹（最多两层）
+                var shDirs = [], shD, shQ;
+                try { shDirs.push(shellFile.parent); } catch (eLD) {}
+                try {
+                    var shSubs = shellFile.parent.getFiles();
+                    for (shD = 0; shD < shSubs.length; shD++) {
+                        if (shSubs[shD] instanceof Folder) {
+                            shDirs.push(shSubs[shD]);
+                            try {
+                                var shSubs2 = shSubs[shD].getFiles();
+                                for (shQ = 0; shQ < shSubs2.length; shQ++) {
+                                    if (shSubs2[shQ] instanceof Folder) shDirs.push(shSubs2[shQ]);
+                                }
+                            } catch (eS2) {}
+                        }
+                    }
+                } catch (eS1) {}
 
                 // 源页：先看壳文档主页（跨页的每一页各算一页），主页没元素再退回第 1 页
                 var shSrcPages = [], shI, shJ;
@@ -131,83 +224,45 @@
                 }
 
                 // 逐页对应复制（正反面各放各的壳）
-                var shCopied = 0, shFailed = 0, shNew = [], shPairs = 0;
+                var shPairs = 0;
                 var shN = Math.min(shSrcPages.length, shMaster.pages.length);
                 for (var mp = 0; mp < shN; mp++) {
-                    var mPage = shMaster.pages.item(mp);
-                    var shItems = shSrcPages[mp];
+                    shCopyItems(shSrcPages[mp], shMaster.pages.item(mp), shDirs);
                     shPairs++;
-                    for (var si2 = 0; si2 < shItems.length; si2++) {
-                        try {
-                            var shNI = shItems.item(si2).duplicate(mPage);
-                            if (shNI) { shNew.push(shNI); shCopied++; }
-                        } catch (eDup) { shFailed++; }
-                    }
                 }
 
-                // 修链接：候选目录 = 壳 indd 所在文件夹 + 它的子文件夹（最多两层）
-                // 另外先试链接原本指向的位置（文件还在就原地接上）
-                var shFixed = 0, shMissing = {}, shMissList = [], shDirs = [], shD, shQ;
-                try { shDirs.push(shellFile.parent); } catch (eLD) {}
-                try {
-                    var shSubs = shellFile.parent.getFiles();
-                    for (shD = 0; shD < shSubs.length; shD++) {
-                        if (shSubs[shD] instanceof Folder) {
-                            shDirs.push(shSubs[shD]);
-                            try {
-                                var shSubs2 = shSubs[shD].getFiles();
-                                for (shQ = 0; shQ < shSubs2.length; shQ++) {
-                                    if (shSubs2[shQ] instanceof Folder) shDirs.push(shSubs2[shQ]);
-                                }
-                            } catch (eS2) {}
-                        }
-                    }
-                } catch (eS1) {}
-                for (var shK = 0; shK < shNew.length; shK++) {
-                    var shLks = shLinksOf(shNew[shK]);
-                    for (var shL = 0; shL < shLks.length; shL++) {
-                        var shLink = shLks[shL], shSt;
-                        try { shSt = shLink.status; } catch (eSt) { continue; }
-                        if (shSt === LinkStatus.NORMAL || shSt === LinkStatus.LINK_EMBEDDED) continue;
-                        var shFn = "";
-                        try { shFn = shLink.name; } catch (eNm) {}
-                        if (!shFn) continue;
-                        var shF = null;
+                // 主页导完后，壳文档第 1 页还有元素（svg 图标常在这里）→ 问要不要一起导
+                var shPageLeft = 0, shExtra = 0;
+                try { if (shellDoc.pages.length > 0) shPageLeft = shellDoc.pages.item(0).pageItems.length; } catch (ePL) {}
+                if (shSrcLabel === "主页" && shPageLeft > 0) {
+                    if (confirm("壳文档第 1 页还有 " + shPageLeft + " 个元素（svg 图标可能在这里）。\n\n要一起导入到目标主页的第 1 页吗？")) {
                         try {
-                            var shOrig = shLink.filePath;
-                            if (shOrig && shOrig.exists) shF = shOrig;
-                        } catch (eOP) {}
-                        for (var shD2 = 0; shD2 < shDirs.length && !shF; shD2++) {
-                            var shC = new File(shDirs[shD2].fsName + "/" + shFn);
-                            if (shC.exists) shF = shC;
-                        }
-                        if (shF) {
-                            try { shLink.relink(shF); shFixed++; } catch (eRl) { shMissing[shFn] = 1; }
-                        } else {
-                            shMissing[shFn] = 1;
-                        }
+                            shCopyItems(shellDoc.pages.item(0).pageItems, shMaster.pages.item(0), shDirs);
+                            shExtra = shPageLeft;
+                        } catch (eEx) {}
                     }
                 }
-                for (var shM in shMissing) shMissList.push(shM);
 
                 try { shellDoc.close(SaveOptions.NO); } catch (eClose) {}
 
                 var shMasterName = "?";
                 try { shMasterName = shMaster.name; } catch (eMN) {}
-                var shMsg = "已复制 " + shCopied + " 个壳元素\n来源：壳文档" + shSrcLabel +
-                            "（页对页 " + shPairs + " 组）\n目标主页：" + shMasterName +
-                            "（被 " + shApplied + " 个页面套用）" + shSizeNote;
-                if (shFailed) shMsg += "\n复制失败 " + shFailed + " 个";
-                if (shSrcPages.length < shMaster.pages.length) {
-                    shMsg += "\n\n⚠ 壳只有 " + shSrcPages.length + " 页，目标主页有 " + shMaster.pages.length +
-                             " 页：多出来的 " + (shMaster.pages.length - shSrcPages.length) + " 页没有放壳。";
-                }
-                if (shFixed) shMsg += "\n已修复链接 " + shFixed + " 个";
+                var shMissList = [];
+                for (var shM in shStat.missing) shMissList.push(shM);
+
+                var shMsg = "已复制 " + shStat.copied + " 个壳元素\n来源：壳文档" + shSrcLabel +
+                            "（页对页 " + shPairs + " 组）" + (shExtra ? "，另加第 1 页 " + shExtra + " 个" : "") +
+                            "\n目标主页：" + shMasterName + "（被 " + shApplied + " 个页面套用）" + shSizeNote;
+                if (shStat.failed) shMsg += "\n复制失败 " + shStat.failed + " 个";
+                if (shStat.placed) shMsg += "\n图形没跟过来、已重新置入 " + shStat.placed + " 个";
+                if (shStat.fixed) shMsg += "\n已修复链接 " + shStat.fixed + " 个";
+                if (shStat.noGraphic) shMsg += "\n⚠ 有 " + shStat.noGraphic + " 个元素没能补上图";
                 if (shMissList.length) {
                     shMsg += "\n\n仍然缺失 " + shMissList.length + " 个：\n" + shMissList.slice(0, 10).join("\n") +
                              (shMissList.length > 10 ? "\n…" : "") +
-                             "\n请在 窗口 > 链接 里重新链接（把 svg 放到壳 indd 同一文件夹或其子文件夹里，重新导一次即可自动修好）。";
+                             "\n请在 窗口 > 链接 里重新链接（把 svg 放到壳 indd 同一文件夹或子文件夹，重新导一次即可自动修好）。";
                 }
+
                 if (shApplied === 0 && doc.pages.length > 0) {
                     if (confirm(shMsg + "\n\n⚠ 目标主页没有被任何页面套用，壳不会显示在页面上。\n\n要把「" + shMasterName + "」套用到全部页面吗？")) {
                         var shOK = 0;
