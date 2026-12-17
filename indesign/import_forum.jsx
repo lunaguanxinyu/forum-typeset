@@ -146,7 +146,7 @@
     }
 
     var wantShell = false;
-    try { wantShell = confirm("要把浏览器壳 .indd 复制到主页 吗？\n\n是：选择壳文件自动导入\n否：跳过（已手动放好壳就选否）"); } catch (eC) {}
+    try { wantShell = confirm("要把浏览器壳 .indd 复制到主页 吗？\n\n⚠ 已知问题：模板带 svg 图标时，自动导入会出现「框来了、图没来」。\n带 svg 的模板请选「否」，手动复制粘贴 + 补链接（见 README 第五节）。\n\n是：选择壳文件自动导入（仅建议用于不含 svg 的纯框线模板）\n否：跳过（手动放好壳）"); } catch (eC) {}
     if (wantShell) {
         var shellFile = File.openDialog("选择浏览器壳 .indd", "*.indd");
         if (shellFile) {
